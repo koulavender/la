@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>戦国バトル完全版</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+}
+
+canvas {
+  display: block;
+}
+
+#ui {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+}
+
+button {
+  font-size: 18px;
+  padding: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <button id="attackBtn">⚔️ 攻撃</button>
+</div>
+
+<!-- 音 -->
+<audio id="bgm" src="assets/bgm.mp3" loop></audio>
+<audio id="hitSound" src="assets/hit.wav"></audio>
+<audio id="enemyDie" src="assets/enemy_die.wav"></audio>
+<audio id="healSound" src="assets/heal.wav"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// 横画面固定っぽくする
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// 音
+const bgm = document.getElementById("bgm");
+const hitSound = document.getElementById("hitSound");
+const enemyDie = document.getElementById("enemyDie");
+const healSound = document.getElementById("healSound");
+
+// プレイヤー
+let player = {
+  x: 100,
+  y: 250,
+  hp: 100,
+  speed: 4
+};
+
+// 敵
+let enemies = [];
+for (let i = 0; i < 5; i++) {
+  enemies.push({
+    x: 400 + i * 120,
+    y: 200 + Math.random()*100,
+    hp: 30
+  });
+}
+
+// ボス（城主）
+let boss = {
+  x: 1100,
+  y: 220,
+  hp: 150
+};
+
+// 回復アイテム
+let heals = [
+  {x: 300, y: 200},
+  {x: 700, y: 250}
+];
+
+// タッチ操作
+let touchX = null;
+
+canvas.addEventListener("touchstart", e => {
+  touchX = e.touches[0].clientX;
+  bgm.play().catch(()=>{});
+});
+
+canvas.addEventListener("touchmove", e => {
+  touchX = e.touches[0].clientX;
+});
+
+canvas.addEventListener("touchend", () => {
+  touchX = null;
+});
+
+// 攻撃
+document.getElementById("attackBtn").onclick = () => {
+
+  enemies.forEach(e => {
+    if (Math.abs(e.x - player.x) < 60) {
+      e.hp -= 15;
+      hitSound.currentTime = 0;
+      hitSound.play();
+
+      if (e.hp <= 0) {
+        enemyDie.currentTime = 0;
+        enemyDie.play();
+      }
+    }
+  });
+
+  if (Math.abs(boss.x - player.x) < 70) {
+    boss.hp -= 10;
+    hitSound.currentTime = 0;
+    hitSound.play();
+  }
+};
+
+// 更新処理
+function update() {
+
+  // 移動
+  if (touchX !== null) {
+    if (touchX > canvas.width / 2) {
+      player.x += player.speed;
+    } else {
+      player.x -= player.speed;
+    }
+  }
+
+  // 敵削除
+  enemies = enemies.filter(e => e.hp > 0);
+
+  // 回復
+  heals.forEach(h => {
+    if (!h.used && Math.abs(h.x - player.x) < 40) {
+      player.hp = Math.min(100, player.hp + 30);
+      healSound.currentTime = 0;
+      healSound.play();
+      h.used = true;
+    }
+  });
+
+  // クリア判定
+  if (boss.hp <= 0) {
+    alert("🎉 城主撃破！天下統一！");
+    location.reload();
+  }
+}
+
+// 描画
+function draw() {
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 地面
+  ctx.fillStyle = "#222";
+  ctx.fillRect(0, 300, canvas.width, 200);
+
+  // プレイヤー
+  ctx.fillStyle = "cyan";
+  ctx.fillRect(player.x, player.y, 30, 30);
+
+  // 敵
+  ctx.fillStyle = "red";
+  enemies.forEach(e => {
+    ctx.fillRect(e.x, e.y, 30, 30);
+  });
+
+  // ボス
+  ctx.fillStyle = "purple";
+  ctx.fillRect(boss.x, boss.y, 50, 50);
+
+  // 回復
+  ctx.fillStyle = "lime";
+  heals.forEach(h => {
+    if (!h.used) {
+      ctx.fillRect(h.x, h.y, 20, 20);
+    }
+  });
+
+  // UI
+  ctx.fillStyle = "white";
+  ctx.fillText("HP: " + player.hp, 20, 20);
+  ctx.fillText("敵残り: " + enemies.length, 20, 40);
+  ctx.fillText("城主HP: " + boss.hp, 20, 60);
+}
+
+// ループ
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
